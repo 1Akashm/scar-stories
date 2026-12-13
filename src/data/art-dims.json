@@ -1,0 +1,78 @@
+{
+  "dragon-samurai": {
+    "w": 900,
+    "h": 1600
+  },
+  "samurai-sakura": {
+    "w": 900,
+    "h": 1600
+  },
+  "tiger-geisha": {
+    "w": 900,
+    "h": 1600
+  },
+  "koi-moons": {
+    "w": 736,
+    "h": 1104
+  },
+  "archer-chariot": {
+    "w": 736,
+    "h": 1341
+  },
+  "archer-verse": {
+    "w": 1200,
+    "h": 1600
+  },
+  "hourglass-scorpion": {
+    "w": 1054,
+    "h": 1493
+  },
+  "compass-path": {
+    "w": 637,
+    "h": 1200
+  },
+  "peony": {
+    "w": 360,
+    "h": 360
+  },
+  "dragon-samurai-sketch": {
+    "w": 900,
+    "h": 1600
+  },
+  "cut-crane": {
+    "w": 220,
+    "h": 180
+  },
+  "cut-compass": {
+    "w": 220,
+    "h": 240
+  },
+  "cut-sun": {
+    "w": 640,
+    "h": 520
+  },
+  "cut-koi": {
+    "w": 370,
+    "h": 650
+  },
+  "cut-dragon": {
+    "w": 460,
+    "h": 460
+  },
+  "cut-peony": {
+    "w": 360,
+    "h": 360
+  },
+  "hero-before": {
+    "w": 660,
+    "h": 1450
+  },
+  "hero-after": {
+    "w": 660,
+    "h": 1450
+  },
+  "cut-sketch": {
+    "w": 900,
+    "h": 1600
+  }
+}

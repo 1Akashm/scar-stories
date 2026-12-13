@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@import "lenis/dist/lenis.css";
+
+@theme {
+  --color-ink: #0a0a0a;
+  --color-charcoal: #1a1a1a;
+  --color-smoke: #2a2a2a;
+  --color-ash: #8a8580;
+  --color-paper: #efe9df;
+  --color-bone: #f7f3ec;
+  --color-blood: #d42a20;
+  --color-blood-deep: #a8140d;
+
+  --font-display: var(--font-anton), "Impact", sans-serif;
+  --font-jp: var(--font-noto-jp), serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+  --font-sans: var(--font-grotesk), system-ui, sans-serif;
+
+  --ease-ink: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    min-height: 100dvh;
+  }
+  /* no visible page scrollbar (the page still scrolls by wheel, touch, keys; the red bar
+     at the top of the nav shows progress instead) */
+  html,
+  body {
+    scrollbar-width: none; /* Firefox, Chrome 121+ */
+    -ms-overflow-style: none; /* old Edge */
+  }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none; /* Safari, older Chrome */
+  }
+  ::selection {
+    background: var(--color-blood);
+    color: var(--color-bone);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-blood);
+    outline-offset: 3px;
+  }
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
+@layer utilities {
+  /* manga screentone */
+  .halftone {
+    background-image: radial-gradient(circle at center, currentColor 0.9px, transparent 1.3px);
+    background-size: 6px 6px;
+  }
+  .halftone-lg {
+    background-image: radial-gradient(circle at center, currentColor 1.6px, transparent 2.2px);
+    background-size: 11px 11px;
+  }
+  .halftone-fade-r {
+    mask-image: linear-gradient(90deg, transparent, #000 70%);
+  }
+  .halftone-fade-b {
+    mask-image: linear-gradient(180deg, #000, transparent);
+  }
+  .halftone-radial {
+    mask-image: radial-gradient(circle at center, #000 0%, transparent 70%);
+  }
+  /* manga speed lines radiating from centre */
+  .speedlines {
+    background: repeating-conic-gradient(from 0deg at 50% 50%, currentColor 0deg 0.6deg, transparent 0.6deg 5deg);
+    mask-image: radial-gradient(circle at center, transparent 28%, #000 75%);
+  }
+  .paper-texture {
+    background-color: var(--color-paper);
+    background-image:
+      radial-gradient(rgba(10, 10, 10, 0.06) 0.6px, transparent 0.8px),
+      radial-gradient(rgba(10, 10, 10, 0.04) 0.6px, transparent 0.8px);
+    background-size: 7px 7px, 13px 13px;
+    background-position: 0 0, 3px 5px;
+  }
+  /* stroke colour comes from a variable: currentColor would resolve to the transparent fill */
+  .text-outline {
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--outline, var(--color-ink));
+  }
+  .text-outline-paper {
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--color-paper);
+  }
+  .vertical-rl {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+  }
+  .panel-border {
+    box-shadow: 0 0 0 3px var(--color-ink), 8px 8px 0 0 var(--color-ink);
+  }
+}
+
+/* Film grain over everything; pointer-events none so it never blocks input */
+.grain {
+  position: fixed;
+  inset: -50%;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: grain 1.2s steps(6) infinite;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-3%, 2%); }
+  40% { transform: translate(2%, -3%); }
+  60% { transform: translate(-2%, -1%); }
+  80% { transform: translate(3%, 3%); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes scrollcue {
+  0% { transform: translate(-50%, 0); opacity: 1; }
+  70% { transform: translate(-50%, 16px); opacity: 0; }
+  100% { transform: translate(-50%, 0); opacity: 0; }
+}
+
+@keyframes drip {
+  0% { transform: translateY(-100%); }
+  60%, 100% { transform: translateY(200%); }
+}
+
+/* Elements that GSAP reveals start hidden only when JS + motion are allowed,
+   so no-JS and reduced-motion users always see content. */
+.js-motion [data-reveal] {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grain { animation: none; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
