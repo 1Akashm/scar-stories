@@ -3,3 +3,5 @@ node_modules
 out
 .env*
 .env.local
+# n8n workflow exports (kept locally, not in git)
+/n8n/
