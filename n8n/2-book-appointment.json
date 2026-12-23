@@ -227,7 +227,7 @@
     },
     {
       "parameters": {
-        "sendTo": "makash0010@gmail.com",
+        "sendTo": "royalharley660@gmail.com",
         "subject": "={{ 'New tattoo request: ' + $('Build Reservation').item.json.name + ' - ' + $('Build Reservation').item.json.label }}",
         "message": "={{ '<p><b>' + $('Build Reservation').item.json.name_h + '</b> requested <b>' + $('Build Reservation').item.json.label + '</b> (ref ' + $('Insert Pending Reservation').item.json.reference + ').</p><p>Style: ' + $('Build Reservation').item.json.style_h + '<br>Placement: ' + $('Build Reservation').item.json.placement_h + '<br>Idea: ' + $('Build Reservation').item.json.idea_h + '<br>Phone: ' + $('Build Reservation').item.json.phone_h + '<br>Email: ' + $('Build Reservation').item.json.email_h + '</p><p><a href=\"https://royal-instance.app.n8n.cloud/webhook/scar-stories-admin-action?request_id=' + $('Build Reservation').item.json.request_id + '&token=' + $('Insert Pending Reservation').item.json.admin_token + '&action=approve\">Approve</a> | <a href=\"https://royal-instance.app.n8n.cloud/webhook/scar-stories-admin-action?request_id=' + $('Build Reservation').item.json.request_id + '&token=' + $('Insert Pending Reservation').item.json.admin_token + '&action=reject\">Reject</a></p>' }}",
         "options": {
