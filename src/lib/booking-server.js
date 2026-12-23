@@ -46,3 +46,29 @@ export function n8nHeaders(extra = {}) {
 export const demoAllowed = () => process.env.NODE_ENV !== "production";
 
 export const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+/** Supabase project URL + public (anon / publishable) key, read on the server only. */
+export function supabaseConfig() {
+  const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const key = process.env.SUPABASE_ANON_KEY?.trim();
+  return url && key ? { url, key } : null;
+}
+
+/**
+ * Booked periods (pending + confirmed) overlapping [from, to), via the reserved_periods RPC.
+ * Returns [{ start: ms, end: ms }]. Only start/end times ever leave the database.
+ */
+export async function fetchBookedPeriods({ url, key }, from, to) {
+  const headers = { apikey: key, "Content-Type": "application/json", Accept: "application/json" };
+  if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`; // legacy JWT anon key; new sb_publishable_ keys go in apikey only
+  const res = await fetch(`${url}/rest/v1/rpc/reserved_periods`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ p_from: from.toISOString(), p_to: to.toISOString() }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) throw new Error(`supabase reserved_periods ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const rows = await res.json();
+  return (Array.isArray(rows) ? rows : []).map((r) => ({ start: Date.parse(r.starts_at), end: Date.parse(r.ends_at) })).filter((p) => p.end > p.start);
+}

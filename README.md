@@ -30,35 +30,40 @@ Content (business details, gallery, styles) lives in `src/data/content.js`.
 The enquiry form follows `scar-stories-n8n-appointment-guide.pdf`: name, email, phone, style, placement,
 consultation day + time, tattoo idea and 18+ consent. A reference-photo upload is built but switched off
 (`booking.referenceUpload` in `src/lib/booking.js`) until photo storage is set up. Booking rules (timezone,
-opening hours, consult length, lead time, booking window) live in `src/lib/booking.js`.
+opening hours, consult length, lead time, booking window) live in `src/lib/booking.js`. Times are Nepal
+Time (`Asia/Kathmandu`, UTC+05:45), shown on a 12-hour clock (1:00 PM) and stored in the database as UTC.
 
 The browser only talks to two Next.js route handlers, which validate again server-side, rate-limit, reject
-cross-site posts, drop honeypot spam and proxy to n8n so its URLs never reach the client:
+cross-site posts, drop honeypot spam and keep every URL and key on the server:
 
 | Route | Calls | Returns |
 |-------|-------|---------|
-| `GET /api/availability?date=YYYY-MM-DD` | `N8N_AVAILABILITY_URL?date=…` | `{ date, availableSlots: ["12:00", …] }` |
-| `POST /api/enquiry` (multipart) | `N8N_ENQUIRY_URL` with `name, email, phone, style, placement, date, time, tattoo_idea, starts_at, ends_at` (UTC ISO), `timezone, request_id` (idempotency key) and optional `reference` file | n8n should answer 2xx `{ reference }`, 409 if the slot is taken, 400 `{ errors }` |
+| `GET /api/availability?date=YYYY-MM-DD` | Supabase `reserved_periods` (booked times) and, if set, `N8N_AVAILABILITY_URL?date=…` (Google Calendar) | `{ date, slots: [{ time: "13:00", available: false }, …], availableSlots: [...] }`. Booked times come back `available: false` and show greyed out, unclickable |
+| `POST /api/enquiry` (multipart) | re-checks the slot in Supabase (409 if booked), then `N8N_ENQUIRY_URL` with `name, email, phone, style, placement, date, time, tattoo_idea, starts_at, ends_at` (UTC ISO), `timezone, request_id` (idempotency key) and optional `reference` file | n8n should answer 2xx `{ reference }`, 409 if the slot is taken, 400 `{ errors }` |
 
 Set these in `.env.local` (not committed):
 
 ```
+SUPABASE_URL=https://nzsfyzvvufwjgtpitrtc.supabase.co
+SUPABASE_ANON_KEY=...                    # Project Settings → API: the anon / publishable key (NOT service_role)
 N8N_AVAILABILITY_URL=https://your-n8n/webhook/availability
 N8N_ENQUIRY_URL=https://your-n8n/webhook/book
 N8N_WEBHOOK_SECRET=long-random-string   # sent as the x-webhook-secret header; check it in n8n
 ```
 
-Without them, `npm run dev` runs in demo mode (slots from studio hours only, nothing sent, clearly
-labelled in the form). A production build without them returns 503 and asks visitors to call or email.
+Without Supabase or n8n configured, `npm run dev` runs in demo mode (slots from studio hours only, nothing
+sent, clearly labelled in the form). A production build without them returns 503 and asks visitors to call or email.
 The rate limiter is in-memory: fine for one server, use a shared limiter on serverless.
 
 ### Supabase (reservations database)
-n8n owns the database; the website never holds a Supabase key. Schema: `supabase/migrations/20261223000000_reservations.sql`
-(the `reservations` table from the guide, a no-overlap exclusion constraint so two live bookings can never
-share a time, RLS on with no public access, and four functions for n8n).
+n8n writes bookings with the service_role key. The website only holds the public anon key, on the server,
+and can only call `reserved_periods` (start/end times, max 7-day window); it cannot read the table or book.
+Migrations in `supabase/migrations/` (both applied to project `nzsfyzvvufwjgtpitrtc`): the `reservations`
+table from the guide, a no-overlap exclusion constraint so two live bookings can never share a time, RLS on
+with no public table access, and four functions.
 
-1. Create a project at supabase.com (region near the studio, e.g. London).
-2. SQL Editor → paste the migration file → Run. It is safe to run again.
+1. Create a project at supabase.com (region near the studio).
+2. SQL Editor → paste each migration file in order → Run. They are safe to run again.
 3. Project Settings → API: copy the Project URL and the `service_role` key into an n8n credential
    (Supabase type, or a Header Auth credential with `apikey` + `Authorization: Bearer …` for HTTP Request nodes).
    Never put the service_role key in the website or in git.

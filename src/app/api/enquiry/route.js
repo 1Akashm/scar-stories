@@ -1,5 +1,5 @@
 import { booking, policySlots, slotInstants, validateEnquiry, validateFile } from "@/lib/booking";
-import { clientIp, demoAllowed, json, n8nHeaders, n8nUrl, rateLimited, sameOrigin } from "@/lib/booking-server";
+import { clientIp, demoAllowed, fetchBookedPeriods, json, n8nHeaders, n8nUrl, rateLimited, sameOrigin, supabaseConfig } from "@/lib/booking-server";
 
 const FIELDS = ["name", "email", "phone", "style", "placement", "date", "time", "description"];
 const UUID_RE = /^[0-9a-f-]{16,64}$/i;
@@ -37,6 +37,20 @@ export async function POST(request) {
 
   const requestId = String(form.get("requestId") || "");
   const { startsAt, endsAt } = slotInstants(values.date, values.time);
+
+  // Quick re-check against Supabase so a page left open can't submit a slot booked since it loaded.
+  // The database's no-overlap constraint is still the real guarantee when the booking is saved.
+  const supabase = supabaseConfig();
+  if (supabase) {
+    try {
+      const taken = await fetchBookedPeriods(supabase, new Date(startsAt), new Date(endsAt));
+      if (taken.length) return json({ error: "Someone just booked that time. Please pick another.", errors: { time: "Someone just booked that time. Please pick another." } }, 409);
+    } catch (err) {
+      console.error("[enquiry] booked-slot check", err);
+      return json({ error: "We couldn't check that time just now. Nothing was booked. Please try again." }, 502);
+    }
+  }
+
   const url = n8nUrl("N8N_ENQUIRY_URL");
 
   if (!url) {

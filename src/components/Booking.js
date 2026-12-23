@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { gsap, SplitText, useGSAP, MQ } from "@/lib/gsap";
 import { finale, placements, studio, styles } from "@/data/content";
 import { InkSplat } from "./Ink";
-import { MAX_MB, booking, bookingRange, formatDate, validateEnquiry, validateFile } from "@/lib/booking";
+import { MAX_MB, booking, bookingRange, formatDate, formatTime, validateEnquiry, validateFile } from "@/lib/booking";
 
 const empty = { name: "", email: "", phone: "", style: "", placement: "", date: "", time: "", description: "", adult: false };
 const ALL_TOUCHED = Object.fromEntries([...Object.keys(empty), "file"].map((k) => [k, true]));
@@ -55,7 +55,8 @@ export default function Booking() {
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Couldn't load times.");
-        setSlots({ state: "ready", slots: data.availableSlots || [], message: data.message || "", demo: !!data.demo });
+        const list = Array.isArray(data.slots) ? data.slots : (data.availableSlots || []).map((time) => ({ time, available: true }));
+        setSlots({ state: "ready", slots: list, message: data.message || "", demo: !!data.demo });
       })
       .catch((e) => {
         if (e.name !== "AbortError") setSlots({ ...noSlots, state: "error", message: e.message });
@@ -64,10 +65,19 @@ export default function Booking() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values.date, slotsTick]);
 
-  // A previously chosen time that's no longer offered is cleared rather than silently submitted.
+  // A previously chosen time that's no longer free is cleared rather than silently submitted.
   useEffect(() => {
-    if (slots.state === "ready" && values.time && !slots.slots.includes(values.time)) setValues((v) => ({ ...v, time: "" }));
+    if (slots.state === "ready" && values.time && !slots.slots.some((s) => s.time === values.time && s.available)) setValues((v) => ({ ...v, time: "" }));
   }, [slots, values.time]);
+
+  const freeCount = slots.slots.filter((s) => s.available).length;
+  const pickTime = (time) => {
+    const next = { ...values, time };
+    setValues(next);
+    setSubmitError("");
+    setTouched((t) => ({ ...t, time: true }));
+    setErrors(validate(next, file));
+  };
   // "Book this style" links in Chapter 03 preselect the style here
   useEffect(() => {
     const onPick = (e) => {
@@ -317,7 +327,7 @@ export default function Booking() {
                       <input id={`${uid}-email`} data-field="email" type="email" inputMode="email" autoComplete="email" value={values.email} onChange={set("email")} onBlur={blur("email")} aria-invalid={!!err("email")} aria-describedby={err("email") ? `${uid}-email-err` : undefined} className={fieldCls("email")} />
                     </Field>
                     <Field id={`${uid}-phone`} label="Phone" error={err("phone")}>
-                      <input id={`${uid}-phone`} data-field="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+44 7700 900123" value={values.phone} onChange={set("phone")} onBlur={blur("phone")} aria-invalid={!!err("phone")} aria-describedby={err("phone") ? `${uid}-phone-err` : undefined} className={fieldCls("phone")} />
+                      <input id={`${uid}-phone`} data-field="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+977 9812345678" value={values.phone} onChange={set("phone")} onBlur={blur("phone")} aria-invalid={!!err("phone")} aria-describedby={err("phone") ? `${uid}-phone-err` : undefined} className={fieldCls("phone")} />
                     </Field>
                   </div>
 
@@ -359,9 +369,9 @@ export default function Booking() {
                       Consultation time <span className="font-jp text-sm text-blood">日時</span>
                     </legend>
                     <p className="text-sm text-ink/60">
-                      Free, {booking.consultMinutes} minutes. Tue–Sat, times in UK time. Your slot is held until Sameer confirms it.
+                      Free, {booking.consultMinutes} minutes, Tue–Sat. Times are Nepal time. Your slot is held until Sameer confirms it.
                     </p>
-                    <div className="mt-3 grid gap-5 sm:grid-cols-2">
+                    <div className="mt-3 sm:max-w-xs">
                       <Field id={`${uid}-date`} label="Day" error={err("date")}>
                         <input
                           id={`${uid}-date`}
@@ -377,33 +387,55 @@ export default function Booking() {
                           className={fieldCls("date")}
                         />
                       </Field>
-                      <Field id={`${uid}-time`} label="Time" error={err("time")}>
-                        <select
-                          id={`${uid}-time`}
-                          data-field="time"
-                          value={values.time}
-                          onChange={set("time")}
-                          onBlur={blur("time")}
-                          disabled={slots.state !== "ready" || slots.slots.length === 0}
-                          aria-invalid={!!err("time")}
-                          aria-busy={slots.state === "loading"}
-                          aria-describedby={`${uid}-slots-msg${err("time") ? ` ${uid}-time-err` : ""}`}
-                          className={`${fieldCls("time")} appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><path d=%22M6 9l6 6 6-6%22 fill=%22none%22 stroke=%22%230a0a0a%22 stroke-width=%222.5%22/></svg>')] bg-[length:18px] bg-[right_14px_center] bg-no-repeat pr-10 disabled:cursor-not-allowed disabled:opacity-60`}
-                        >
-                          <option value="" disabled>
-                            {slots.state === "loading" ? "Checking the diary…" : !values.date ? "Pick a day first" : slots.state === "ready" && slots.slots.length ? "Choose a time" : "No times"}
-                          </option>
-                          {slots.slots.map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
                     </div>
+
+                    <div className="mt-5">
+                      <p id={`${uid}-time-label`} className="block font-mono text-[11px] font-bold uppercase tracking-[0.2em]">
+                        Time
+                      </p>
+                      <div
+                        role="group"
+                        aria-labelledby={`${uid}-time-label`}
+                        aria-describedby={`${uid}-slots-msg${err("time") ? ` ${uid}-time-err` : ""}`}
+                        aria-busy={slots.state === "loading"}
+                        data-field="time"
+                        tabIndex={-1}
+                        className="mt-2 grid grid-cols-2 gap-2 outline-none min-[420px]:grid-cols-3 sm:grid-cols-4"
+                      >
+                        {slots.slots.map(({ time, available }) => {
+                          const picked = values.time === time;
+                          return (
+                            <button
+                              key={time}
+                              type="button"
+                              disabled={!available}
+                              aria-pressed={picked}
+                              aria-label={available ? formatTime(time) : `${formatTime(time)}, already booked`}
+                              onClick={() => pickTime(time)}
+                              className={`flex min-h-12 flex-col items-center justify-center border-2 px-2 py-1 font-mono text-sm font-bold transition-colors ${
+                                !available
+                                  ? "cursor-not-allowed border-ink/20 bg-ink/5 text-ink/35"
+                                  : picked
+                                    ? "border-ink bg-ink text-bone"
+                                    : `${err("time") ? "border-blood" : "border-ink"} bg-bone text-ink hover:bg-blood hover:text-bone`
+                              }`}
+                            >
+                              <span className={available ? "" : "line-through"}>{formatTime(time)}</span>
+                              {!available && <span className="text-[10px] font-normal uppercase tracking-[0.15em]">Booked</span>}
+                            </button>
+                          );
+                        })}
+                        {slots.state === "loading" &&
+                          [0, 1, 2, 3].map((i) => <span key={i} aria-hidden="true" className="min-h-12 animate-pulse border-2 border-ink/15 bg-ink/5" />)}
+                      </div>
+                      <FieldError id={`${uid}-time-err`} msg={err("time")} />
+                    </div>
+
                     <p id={`${uid}-slots-msg`} role="status" aria-live="polite" className="mt-3 min-h-5 text-sm text-ink/70">
+                      {slots.state === "idle" && !values.date && "Pick a day to see the times."}
                       {slots.state === "loading" && "Checking Sameer's diary…"}
-                      {slots.state === "ready" && slots.slots.length > 0 && `${slots.slots.length} free ${slots.slots.length === 1 ? "time" : "times"} on ${formatDate(values.date)}.`}
+                      {slots.state === "ready" && freeCount > 0 && `${freeCount} free ${freeCount === 1 ? "time" : "times"} on ${formatDate(values.date)}${freeCount < slots.slots.length ? ". Greyed-out times are already booked." : "."}`}
+                      {slots.state === "ready" && freeCount === 0 && slots.slots.length > 0 && `Every time on ${formatDate(values.date)} is booked. Try another day.`}
                       {slots.state === "ready" && slots.slots.length === 0 && (slots.message || `No consultation times left on ${formatDate(values.date)}. Try another day.`)}
                       {slots.state === "error" && (
                         <>
@@ -414,7 +446,7 @@ export default function Booking() {
                         </>
                       )}
                     </p>
-                    {slots.demo && <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.15em] text-ink/55">Demo: studio hours only, the calendar is not connected yet.</p>}
+                    {slots.demo && <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.15em] text-ink/55">Demo: studio hours only, bookings are not connected yet.</p>}
                   </fieldset>
 
                   <div className="mt-5">
@@ -511,9 +543,9 @@ export default function Booking() {
                   <p className="mx-auto mt-5 max-w-sm leading-relaxed text-ink/80">
                     Thanks, {values.name.trim().split(" ")[0]}. We&apos;re holding{" "}
                     <strong>
-                      {formatDate(values.date)} at {values.time}
+                      {formatDate(values.date)} at {formatTime(values.time)}
                     </strong>{" "}
-                    (UK time) for your {styleName?.toLowerCase()} consultation ({values.placement.toLowerCase()}). Sameer will confirm by email to <strong>{values.email}</strong> within three working days.
+                    for your {styleName?.toLowerCase()} consultation ({values.placement.toLowerCase()}). Sameer will confirm by email to <strong>{values.email}</strong> within three working days.
                   </p>
                   {result?.reference && !result.demo && (
                     <p className="mx-auto mt-3 max-w-sm font-mono text-sm uppercase tracking-[0.15em]">

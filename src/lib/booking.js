@@ -3,7 +3,7 @@
 // published hours in content.js and the "Free · 30 min" consultation. Change them here only.
 
 export const booking = {
-  timeZone: "Europe/London", // the studio is in Shoreditch
+  timeZone: "Asia/Kathmandu", // Nepal Time (UTC+05:45); all slots are shown and stored against this
   // opening hours per weekday, 0 = Sunday. Missing day = closed (Sun–Mon are drawing days).
   hours: { 2: ["12:00", "20:00"], 3: ["12:00", "20:00"], 4: ["12:00", "20:00"], 5: ["12:00", "20:00"], 6: ["12:00", "20:00"] },
   consultMinutes: 30,
@@ -95,6 +95,13 @@ export function slotInstants(date, time) {
 
 export const isTime = (t) => typeof t === "string" && TIME_RE.test(t);
 
+/** 12-hour clock label for a "HH:MM" slot, e.g. "13:00" → "1:00 PM", "12:00" → "12:00 PM". */
+export function formatTime(t) {
+  if (!isTime(t)) return "";
+  const h = Number(t.slice(0, 2));
+  return `${((h + 11) % 12) + 1}:${t.slice(3, 5)} ${h < 12 ? "AM" : "PM"}`;
+}
+
 /** Human label, e.g. "Thu 7 Jan 2027". */
 export function formatDate(date) {
   if (!isRealDate(date)) return "";
@@ -114,7 +121,7 @@ export function validateEnquiry(v) {
   else if (s("name").length > 100) e.name = "Please keep your name under 100 characters.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s("email")) || s("email").length > 200) e.email = "That email doesn't look right. Check for a typo?";
   const digits = s("phone").replace(/\D/g, "");
-  if (!/^\+?[\d\s().-]+$/.test(s("phone")) || digits.length < 7 || digits.length > 15) e.phone = "Add a phone number we can reach you on, e.g. +44 7700 900123.";
+  if (!/^\+?[\d\s().-]+$/.test(s("phone")) || digits.length < 7 || digits.length > 15) e.phone = "Add a phone number we can reach you on, e.g. +977 98XXXXXXXX.";
   if (!s("style")) e.style = "Pick the closest style, or Custom if you're not sure.";
   if (!s("placement")) e.placement = "Where on the body? 'Not sure yet' is a fine answer.";
   const dp = s("date") ? dateProblem(s("date")) : "missing";
