@@ -44,7 +44,7 @@ cross-site posts, drop honeypot spam and keep every URL and key on the server:
 Set these in `.env.local` (not committed):
 
 ```
-SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_URL=https://nzsfyzvvufwjgtpitrtc.supabase.co
 SUPABASE_ANON_KEY=...                    # Project Settings → API: the anon / publishable key (NOT service_role)
 N8N_AVAILABILITY_URL=https://your-n8n/webhook/availability
 N8N_ENQUIRY_URL=https://your-n8n/webhook/book
