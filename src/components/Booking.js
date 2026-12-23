@@ -5,20 +5,17 @@ import { AnimatePresence, motion } from "framer-motion";
 import { gsap, SplitText, useGSAP, MQ } from "@/lib/gsap";
 import { finale, placements, studio, styles } from "@/data/content";
 import { InkSplat } from "./Ink";
+import { MAX_MB, booking, bookingRange, formatDate, validateEnquiry, validateFile } from "@/lib/booking";
 
-const MAX_MB = 10;
-const empty = { name: "", email: "", style: "", placement: "", description: "", adult: false };
+const empty = { name: "", email: "", phone: "", style: "", placement: "", date: "", time: "", description: "", adult: false };
+const ALL_TOUCHED = Object.fromEntries([...Object.keys(empty), "file"].map((k) => [k, true]));
+const noSlots = { state: "idle", slots: [], message: "", demo: false };
+const newRequestId = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 14)}`);
 
 function validate(v, file) {
-  const e = {};
-  if (v.name.trim().length < 2) e.name = "Tell us what to call you.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) e.email = "That email doesn't look right. Check for a typo?";
-  if (!v.style) e.style = "Pick the closest style, or Custom if you're not sure.";
-  if (!v.placement) e.placement = "Where on the body? 'Not sure yet' is a fine answer.";
-  if (v.description.trim().length < 20) e.description = `A little more, please: at least 20 characters (${v.description.trim().length}/20).`;
-  if (file && !file.type.startsWith("image/")) e.file = "Reference must be an image (JPG, PNG, WebP, HEIC).";
-  if (file && file.size > MAX_MB * 1024 * 1024) e.file = `That image is over ${MAX_MB} MB. Try a smaller one.`;
-  if (!v.adult) e.adult = "We only tattoo clients aged 18 and over.";
+  const e = validateEnquiry(v);
+  const fe = validateFile(file);
+  if (fe) e.file = fe;
   return e;
 }
 
@@ -33,7 +30,44 @@ export default function Booking() {
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
   const [status, setStatus] = useState("idle"); // idle | sending | sent
+  const [slots, setSlots] = useState(noSlots);
+  const [slotsTick, setSlotsTick] = useState(0); // bump to refetch the same date
+  const [range, setRange] = useState(null); // min/max dates, set after mount (avoids a hydration mismatch)
+  const [submitError, setSubmitError] = useState("");
+  const [result, setResult] = useState(null); // { reference, demo }
+  const [honey, setHoney] = useState("");
+  const requestId = useRef(null);
 
+  useEffect(() => {
+    setRange(bookingRange());
+    requestId.current = newRequestId();
+  }, []);
+
+  // When a day is picked, ask the server which consult times are actually free.
+  useEffect(() => {
+    if (!values.date || validateEnquiry({ ...values, time: "00:00" }).date) {
+      setSlots(noSlots);
+      return;
+    }
+    const ctrl = new AbortController();
+    setSlots({ ...noSlots, state: "loading" });
+    fetch(`/api/availability?date=${encodeURIComponent(values.date)}`, { signal: ctrl.signal, cache: "no-store" })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Couldn't load times.");
+        setSlots({ state: "ready", slots: data.availableSlots || [], message: data.message || "", demo: !!data.demo });
+      })
+      .catch((e) => {
+        if (e.name !== "AbortError") setSlots({ ...noSlots, state: "error", message: e.message });
+      });
+    return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values.date, slotsTick]);
+
+  // A previously chosen time that's no longer offered is cleared rather than silently submitted.
+  useEffect(() => {
+    if (slots.state === "ready" && values.time && !slots.slots.includes(values.time)) setValues((v) => ({ ...v, time: "" }));
+  }, [slots, values.time]);
   // "Book this style" links in Chapter 03 preselect the style here
   useEffect(() => {
     const onPick = (e) => {
@@ -85,9 +119,11 @@ export default function Booking() {
 
   const set = (k) => (e) => {
     const val = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    const next = { ...values, [k]: val };
+    const next = { ...values, [k]: val, ...(k === "date" ? { time: "" } : {}) };
     setValues(next);
-    if (touched[k]) setErrors(validate(next, file));
+    setSubmitError("");
+    if (touched[k] || (k === "date" && val)) setErrors(validate(next, file));
+    if (k === "date") setTouched((t) => ({ ...t, date: true }));
   };
   const blur = (k) => () => {
     setTouched((t) => ({ ...t, [k]: true }));
@@ -104,18 +140,39 @@ export default function Booking() {
     e.preventDefault();
     const errs = validate(values, file);
     setErrors(errs);
-    setTouched({ name: true, email: true, style: true, placement: true, description: true, adult: true, file: true });
+    setTouched(ALL_TOUCHED);
     const firstBad = Object.keys(errs)[0];
     if (firstBad) {
       formRef.current.querySelector(`[data-field="${firstBad}"]`)?.focus();
       return;
     }
     setStatus("sending");
-    // Frontend MVP: nothing leaves the browser.
-    // To go live, POST a FormData(values + file) to your form service here
-    // (e.g. Formspree, Basin or your own API route) and handle its response.
-    await new Promise((r) => setTimeout(r, 1200));
-    setStatus("sent");
+    setSubmitError("");
+    const body = new FormData();
+    for (const [k, v] of Object.entries(values)) body.set(k, String(typeof v === "string" ? v.trim() : v));
+    body.set("requestId", requestId.current || newRequestId());
+    body.set("company", honey);
+    if (file) body.set("reference", file);
+    try {
+      const res = await fetch("/api/enquiry", { method: "POST", body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatus("idle");
+        const fieldErrs = data.errors || {};
+        if (Object.keys(fieldErrs).length) {
+          setErrors(fieldErrs);
+          formRef.current.querySelector(`[data-field="${Object.keys(fieldErrs)[0]}"]`)?.focus();
+        }
+        if (res.status === 409) setSlotsTick((n) => n + 1); // the slot went: show what's left
+        setSubmitError(data.error || "Something went wrong. Please try again.");
+        return;
+      }
+      setResult({ reference: data.reference, demo: !!data.demo });
+      setStatus("sent");
+    } catch {
+      setStatus("idle");
+      setSubmitError("You seem to be offline. Nothing was sent; check your connection and try again.");
+    }
   };
 
   const reset = () => {
@@ -123,6 +180,10 @@ export default function Booking() {
     setFile(null);
     setErrors({});
     setTouched({});
+    setSubmitError("");
+    setResult(null);
+    setSlots(noSlots);
+    requestId.current = newRequestId();
     setStatus("idle");
   };
 
@@ -166,7 +227,7 @@ export default function Booking() {
             the story.
           </p>
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-bone">
-            Sameer reads every enquiry personally and replies within three working days with consult times and a rough quote.
+            Pick a free consultation time below. Sameer reads every enquiry personally and confirms your slot, with a rough quote, within three working days.
           </p>
 
           <dl className="mt-10 grid max-w-lg grid-cols-2 gap-px border-2 border-ink bg-ink font-mono text-[11px] uppercase tracking-[0.14em]">
@@ -255,6 +316,15 @@ export default function Booking() {
                     <Field id={`${uid}-email`} label="Email" error={err("email")}>
                       <input id={`${uid}-email`} data-field="email" type="email" inputMode="email" autoComplete="email" value={values.email} onChange={set("email")} onBlur={blur("email")} aria-invalid={!!err("email")} aria-describedby={err("email") ? `${uid}-email-err` : undefined} className={fieldCls("email")} />
                     </Field>
+                    <Field id={`${uid}-phone`} label="Phone" error={err("phone")}>
+                      <input id={`${uid}-phone`} data-field="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+44 7700 900123" value={values.phone} onChange={set("phone")} onBlur={blur("phone")} aria-invalid={!!err("phone")} aria-describedby={err("phone") ? `${uid}-phone-err` : undefined} className={fieldCls("phone")} />
+                    </Field>
+                  </div>
+
+                  {/* honeypot: hidden from people and screen readers, bots fill it in */}
+                  <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                    <label htmlFor={`${uid}-company`}>Company</label>
+                    <input id={`${uid}-company`} type="text" name="company" tabIndex={-1} autoComplete="off" value={honey} onChange={(e) => setHoney(e.target.value)} />
                   </div>
 
                   <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -284,8 +354,71 @@ export default function Booking() {
                     </Field>
                   </div>
 
+                  <fieldset className="mt-6 border-2 border-ink p-4 sm:p-5">
+                    <legend className="px-2 font-mono text-[11px] font-bold uppercase tracking-[0.2em]">
+                      Consultation time <span className="font-jp text-sm text-blood">日時</span>
+                    </legend>
+                    <p className="text-sm text-ink/60">
+                      Free, {booking.consultMinutes} minutes. Tue–Sat, times in UK time. Your slot is held until Sameer confirms it.
+                    </p>
+                    <div className="mt-3 grid gap-5 sm:grid-cols-2">
+                      <Field id={`${uid}-date`} label="Day" error={err("date")}>
+                        <input
+                          id={`${uid}-date`}
+                          data-field="date"
+                          type="date"
+                          min={range?.min}
+                          max={range?.max}
+                          value={values.date}
+                          onChange={set("date")}
+                          onBlur={blur("date")}
+                          aria-invalid={!!err("date")}
+                          aria-describedby={err("date") ? `${uid}-date-err` : undefined}
+                          className={fieldCls("date")}
+                        />
+                      </Field>
+                      <Field id={`${uid}-time`} label="Time" error={err("time")}>
+                        <select
+                          id={`${uid}-time`}
+                          data-field="time"
+                          value={values.time}
+                          onChange={set("time")}
+                          onBlur={blur("time")}
+                          disabled={slots.state !== "ready" || slots.slots.length === 0}
+                          aria-invalid={!!err("time")}
+                          aria-busy={slots.state === "loading"}
+                          aria-describedby={`${uid}-slots-msg${err("time") ? ` ${uid}-time-err` : ""}`}
+                          className={`${fieldCls("time")} appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><path d=%22M6 9l6 6 6-6%22 fill=%22none%22 stroke=%22%230a0a0a%22 stroke-width=%222.5%22/></svg>')] bg-[length:18px] bg-[right_14px_center] bg-no-repeat pr-10 disabled:cursor-not-allowed disabled:opacity-60`}
+                        >
+                          <option value="" disabled>
+                            {slots.state === "loading" ? "Checking the diary…" : !values.date ? "Pick a day first" : slots.state === "ready" && slots.slots.length ? "Choose a time" : "No times"}
+                          </option>
+                          {slots.slots.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                    </div>
+                    <p id={`${uid}-slots-msg`} role="status" aria-live="polite" className="mt-3 min-h-5 text-sm text-ink/70">
+                      {slots.state === "loading" && "Checking Sameer's diary…"}
+                      {slots.state === "ready" && slots.slots.length > 0 && `${slots.slots.length} free ${slots.slots.length === 1 ? "time" : "times"} on ${formatDate(values.date)}.`}
+                      {slots.state === "ready" && slots.slots.length === 0 && (slots.message || `No consultation times left on ${formatDate(values.date)}. Try another day.`)}
+                      {slots.state === "error" && (
+                        <>
+                          {slots.message}{" "}
+                          <button type="button" onClick={() => setSlotsTick((n) => n + 1)} className="min-h-11 font-bold underline decoration-blood decoration-2 underline-offset-4 hover:text-blood">
+                            Try again
+                          </button>
+                        </>
+                      )}
+                    </p>
+                    {slots.demo && <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.15em] text-ink/55">Demo: studio hours only, the calendar is not connected yet.</p>}
+                  </fieldset>
+
                   <div className="mt-5">
-                    <Field id={`${uid}-desc`} label="The story" hint="What it means, rough size, colour or black and grey, anything you're unsure about." error={err("description")}>
+                    <Field id={`${uid}-desc`} label="Your tattoo idea" hint="The story behind it, rough size, colour or black and grey, anything you're unsure about." error={err("description")}>
                       <textarea
                         id={`${uid}-desc`}
                         data-field="description"
@@ -336,6 +469,12 @@ export default function Booking() {
                     <FieldError id={`${uid}-adult-err`} msg={err("adult")} />
                   </div>
 
+                  {submitError && (
+                    <p role="alert" className="mt-5 border-2 border-blood-deep bg-bone p-3 text-sm font-medium text-blood-deep">
+                      {submitError}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
                     disabled={status === "sending"}
@@ -366,11 +505,20 @@ export default function Booking() {
                   className="py-8 text-center"
                 >
                   <p className="font-jp text-7xl font-black text-blood">了</p>
-                  <h3 className="mt-4 font-display text-5xl uppercase leading-none">Your story is in the queue.</h3>
+                  <h3 className="mt-4 font-display text-5xl uppercase leading-none">Your slot is held.</h3>
                   <p className="mx-auto mt-5 max-w-sm leading-relaxed text-ink/80">
-                    Thanks, {values.name.trim().split(" ")[0]}. Sameer will reply to <strong>{values.email}</strong> within three working days about your {styleName?.toLowerCase()} piece ({values.placement.toLowerCase()}).
+                    Thanks, {values.name.trim().split(" ")[0]}. We&apos;re holding{" "}
+                    <strong>
+                      {formatDate(values.date)} at {values.time}
+                    </strong>{" "}
+                    (UK time) for your {styleName?.toLowerCase()} consultation ({values.placement.toLowerCase()}). Sameer will confirm by email to <strong>{values.email}</strong> within three working days.
                   </p>
-                  <p className="mx-auto mt-3 max-w-sm font-mono text-[11px] uppercase tracking-[0.15em] text-ink/55">Demo only: this enquiry was not sent anywhere.</p>
+                  {result?.reference && !result.demo && (
+                    <p className="mx-auto mt-3 max-w-sm font-mono text-sm uppercase tracking-[0.15em]">
+                      Reference <strong>{result.reference}</strong>
+                    </p>
+                  )}
+                  {result?.demo && <p className="mx-auto mt-3 max-w-sm font-mono text-[11px] uppercase tracking-[0.15em] text-ink/55">Demo only: n8n isn&apos;t connected, so nothing was booked or sent.</p>}
                   <button type="button" onClick={reset} className="mt-8 inline-flex min-h-11 items-center border-2 border-ink px-5 font-mono text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-ink hover:text-bone">
                     Start another story
                   </button>
