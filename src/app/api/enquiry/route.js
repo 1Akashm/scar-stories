@@ -58,22 +58,28 @@ export async function POST(request) {
     return json({ ok: true, demo: true, reference: `DEMO-${Date.now().toString(36).toUpperCase()}`, startsAt }, 201);
   }
 
-  const out = new FormData();
-  for (const k of FIELDS) out.set(k === "description" ? "tattoo_idea" : k, values[k]);
-  out.set("starts_at", startsAt);
-  out.set("ends_at", endsAt);
-  out.set("timezone", booking.timeZone);
-  out.set("adult_confirmed", "true");
-  if (UUID_RE.test(requestId)) out.set("request_id", requestId);
-  if (upload) out.set("reference", upload, upload.name || "reference");
+  const payload = {};
+  for (const k of FIELDS) payload[k === "description" ? "tattoo_idea" : k] = values[k];
+  Object.assign(payload, { starts_at: startsAt, ends_at: endsAt, timezone: booking.timeZone, adult_confirmed: true });
+  if (UUID_RE.test(requestId)) payload.request_id = requestId;
+
+  // JSON unless a reference photo is attached (photos are switched off for now; then it's multipart).
+  let body = JSON.stringify(payload);
+  let headers = n8nHeaders({ "Content-Type": "application/json" });
+  if (upload) {
+    body = new FormData();
+    for (const [k, v] of Object.entries(payload)) body.set(k, String(v));
+    body.set("reference", upload, upload.name || "reference");
+    headers = n8nHeaders();
+  }
 
   try {
-    const res = await fetch(url, { method: "POST", body: out, headers: n8nHeaders(), cache: "no-store", signal: AbortSignal.timeout(25_000) });
+    const res = await fetch(url, { method: "POST", body, headers, cache: "no-store", signal: AbortSignal.timeout(25_000) });
     const data = await res.json().catch(() => ({}));
     if (res.status === 409) return json({ error: "Someone just booked that time. Please pick another.", errors: { time: "Someone just booked that time. Please pick another." } }, 409);
-    if (res.status === 400) return json({ error: data?.error || "Please check the highlighted fields.", errors: data?.errors || {} }, 400);
-    if (!res.ok) throw new Error(`n8n enquiry ${res.status}`);
-    return json({ ok: true, reference: data?.reference || null, startsAt }, 201);
+    if (res.status === 400) return json({ error: data?.message || data?.error || "Please check the highlighted fields.", errors: data?.errors || {} }, 400);
+    if (!res.ok) throw new Error(`n8n enquiry ${res.status}: ${JSON.stringify(data).slice(0, 300)}`);
+    return json({ ok: true, reference: data?.reference || data?.request_id || null, startsAt }, 201);
   } catch (err) {
     console.error("[enquiry]", err);
     return json({ error: "We couldn't send your enquiry. Nothing was booked. Please try again, or call the studio." }, 502);

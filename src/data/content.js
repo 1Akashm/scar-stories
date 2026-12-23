@@ -12,8 +12,7 @@ export const studio = {
   phone: "+44 20 7946 0321",
   address: ["Unit 4, 18 Redchurch Street", "Shoreditch, London E2 7DJ"],
   hours: [
-    ["Tue – Sat", "12:00 – 20:00"],
-    ["Sun – Mon", "Closed · drawing days"],
+    ["Every day", "10:00 – 18:00"],
   ],
   socials: [
     { label: "Instagram", href: "https://instagram.com/scarandstories" },

@@ -242,7 +242,7 @@ export default function Booking() {
 
           <dl className="mt-10 grid max-w-lg grid-cols-2 gap-px border-2 border-ink bg-ink font-mono text-[11px] uppercase tracking-[0.14em]">
             {[
-              ["Consultation", "Free · 30 min"],
+              ["Consultation", "Free · 1 hour"],
               ["Deposit", "£150, goes toward your session"],
               ["Day rate", "From £650"],
               ["Waitlist", "Currently ~6 weeks"],
@@ -369,7 +369,7 @@ export default function Booking() {
                       Consultation time <span className="font-jp text-sm text-blood">日時</span>
                     </legend>
                     <p className="text-sm text-ink/60">
-                      Free, {booking.consultMinutes} minutes, Tue–Sat. Times are Nepal time. Your slot is held until Sameer confirms it.
+                      Free, 1 hour, every day 10 AM–6 PM. Times are Nepal time. Your slot is held until Sameer confirms it.
                     </p>
                     <div className="mt-3 sm:max-w-xs">
                       <Field id={`${uid}-date`} label="Day" error={err("date")}>

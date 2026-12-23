@@ -79,6 +79,14 @@ After `reserve_slot` creates the calendar event, store its ID with a PATCH to
 `/rest/v1/reservations?id=eq.<id>` and body `{"calendar_event_id": "..."}`. If the calendar step fails, call
 `set_reservation_status` with `cancelled` to release the slot. Pending holds expire after 4 days (`expires_at` default).
 
+### n8n workflows
+`n8n/2-book-appointment.json` (website → validate → Google Calendar check → insert into Supabase → emails)
+and `n8n/3-admin-action.json` (approve/reject links from the artist email). Import via Workflows → Import
+from file, attach credentials (Supabase, Google Calendar, Gmail, and a Header Auth credential named
+`x-webhook-secret` whose value equals `N8N_WEBHOOK_SECRET`), then activate. Their rules (every day
+10:00–18:00 Nepal time, 60-minute slots) must match `src/lib/booking.js`. Approve/reject links are
+protected by each booking's `admin_token`, not a header, because they are opened from an email.
+
 ## Accessibility & performance
 - `prefers-reduced-motion`: no Lenis, no pinning, no reveal animations, a 2D swipe gallery instead of WebGL.
 - Phones and tablets under 768px get the swipe gallery; the WebGL canvas only renders while on screen.

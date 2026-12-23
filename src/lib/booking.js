@@ -1,12 +1,12 @@
 // Booking rules and helpers shared by the enquiry form (client) and the /api routes (server).
-// The n8n guide's numbers (10:00–18:00, 60-minute consults) are examples; these match the studio's
-// published hours in content.js and the "Free · 30 min" consultation. Change them here only.
+// Studio rules, kept identical to the n8n booking workflow ("Build Reservation" node): every day,
+// 10:00–18:00 Nepal time, 60-minute appointments starting on the hour. Change both together.
 
 export const booking = {
   timeZone: "Asia/Kathmandu", // Nepal Time (UTC+05:45); all slots are shown and stored against this
-  // opening hours per weekday, 0 = Sunday. Missing day = closed (Sun–Mon are drawing days).
-  hours: { 2: ["12:00", "20:00"], 3: ["12:00", "20:00"], 4: ["12:00", "20:00"], 5: ["12:00", "20:00"], 6: ["12:00", "20:00"] },
-  consultMinutes: 30,
+  // opening hours per weekday, 0 = Sunday. A missing day means closed. Open every day.
+  hours: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, ["10:00", "18:00"]])),
+  consultMinutes: 60, // appointment length
   stepMinutes: 60, // a consult can start on the hour
   leadHours: 24, // no consults sooner than this
   windowDays: 90, // how far ahead people can book
