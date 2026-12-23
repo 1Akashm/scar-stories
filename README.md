@@ -87,18 +87,6 @@ from file, attach credentials (Supabase, Google Calendar, Gmail, and a Header Au
 10:00–18:00 Nepal time, 60-minute slots) must match `src/lib/booking.js`. Approve/reject links are
 protected by each booking's `admin_token`, not a header, because they are opened from an email.
 
-### Before you import the n8n workflows
-Both files ship with placeholders so no personal details are in the repo. Fill these in, then save and
-switch the workflows on:
-
-- `n8n/2-book-appointment.json` → **Email Artist** → To: your admin/artist email (placeholder
-  `ADMIN_EMAIL`), and the approve/reject link URL in the email body (placeholder
-  `https://YOUR-ADMIN-WEBHOOK`) → your admin-action workflow's live address.
-- `n8n/2-book-appointment.json` and `n8n/3-admin-action.json` → **Google Calendar** field: select the
-  calendar that belongs to your admin/artist account (placeholder `ADMIN_EMAIL`).
-- Credentials on the nodes: Supabase (secret key), Google Calendar, Gmail (the admin/artist account),
-  and Header Auth for the booking webhook with value = `N8N_WEBHOOK_SECRET`.
-
 ## Accessibility & performance
 - `prefers-reduced-motion`: no Lenis, no pinning, no reveal animations, a 2D swipe gallery instead of WebGL.
 - Phones and tablets under 768px get the swipe gallery; the WebGL canvas only renders while on screen.
