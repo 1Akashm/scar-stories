@@ -26,7 +26,7 @@ export async function POST(request) {
   const errors = validateEnquiry(values);
 
   const file = form.get("reference");
-  const upload = file && typeof file === "object" && file.size > 0 ? file : null;
+  const upload = booking.referenceUpload && file && typeof file === "object" && file.size > 0 ? file : null;
   const fileError = validateFile(upload);
   if (fileError) errors.file = fileError;
 

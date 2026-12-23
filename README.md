@@ -28,7 +28,8 @@ Content (business details, gallery, styles) lives in `src/data/content.js`.
 
 ## Going live
 The enquiry form follows `scar-stories-n8n-appointment-guide.pdf`: name, email, phone, style, placement,
-consultation day + time, tattoo idea, optional reference image and 18+ consent. Booking rules (timezone,
+consultation day + time, tattoo idea and 18+ consent. A reference-photo upload is built but switched off
+(`booking.referenceUpload` in `src/lib/booking.js`) until photo storage is set up. Booking rules (timezone,
 opening hours, consult length, lead time, booking window) live in `src/lib/booking.js`.
 
 The browser only talks to two Next.js route handlers, which validate again server-side, rate-limit, reject
@@ -50,6 +51,28 @@ N8N_WEBHOOK_SECRET=long-random-string   # sent as the x-webhook-secret header; c
 Without them, `npm run dev` runs in demo mode (slots from studio hours only, nothing sent, clearly
 labelled in the form). A production build without them returns 503 and asks visitors to call or email.
 The rate limiter is in-memory: fine for one server, use a shared limiter on serverless.
+
+### Supabase (reservations database)
+n8n owns the database; the website never holds a Supabase key. Schema: `supabase/migrations/20261223000000_reservations.sql`
+(the `reservations` table from the guide, a no-overlap exclusion constraint so two live bookings can never
+share a time, RLS on with no public access, and four functions for n8n).
+
+1. Create a project at supabase.com (region near the studio, e.g. London).
+2. SQL Editor → paste the migration file → Run. It is safe to run again.
+3. Project Settings → API: copy the Project URL and the `service_role` key into an n8n credential
+   (Supabase type, or a Header Auth credential with `apikey` + `Authorization: Bearer …` for HTTP Request nodes).
+   Never put the service_role key in the website or in git.
+
+| n8n workflow | Call (`POST {SUPABASE_URL}/rest/v1/rpc/<name>`) | Body | Result |
+|---|---|---|---|
+| 1 Availability | `reserved_periods` | `{"p_from": "...", "p_to": "..."}` | `[{starts_at, ends_at}]`, no customer data |
+| 2 Submit | `reserve_slot` | `p_request_id, p_name, p_email, p_phone, p_style, p_placement, p_tattoo_idea, p_starts_at, p_ends_at` | `{"result": "created" \| "duplicate" \| "slot_taken", "reservation": {...}}` |
+| 3 Approval | `set_reservation_status` | `{"p_id": "...", "p_status": "confirmed" \| "rejected" \| "cancelled"}` | updated row, or `null` if it was already handled |
+| 4 Expiry (schedule) | `expire_pending_reservations` | `{}` | rows just expired, so their calendar holds can be deleted |
+
+After `reserve_slot` creates the calendar event, store its ID with a PATCH to
+`/rest/v1/reservations?id=eq.<id>` and body `{"calendar_event_id": "..."}`. If the calendar step fails, call
+`set_reservation_status` with `cancelled` to release the slot. Pending holds expire after 4 days (`expires_at` default).
 
 ## Accessibility & performance
 - `prefers-reduced-motion`: no Lenis, no pinning, no reveal animations, a 2D swipe gallery instead of WebGL.

@@ -152,7 +152,7 @@ export default function Booking() {
     for (const [k, v] of Object.entries(values)) body.set(k, String(typeof v === "string" ? v.trim() : v));
     body.set("requestId", requestId.current || newRequestId());
     body.set("company", honey);
-    if (file) body.set("reference", file);
+    if (file && booking.referenceUpload) body.set("reference", file);
     try {
       const res = await fetch("/api/enquiry", { method: "POST", body });
       const data = await res.json().catch(() => ({}));
@@ -306,7 +306,7 @@ export default function Booking() {
                     <span className="font-jp text-xl text-blood">予約</span>
                   </div>
                   <p id={`${uid}-req`} className="mt-2 font-mono text-[11px] uppercase tracking-[0.15em] text-ink/60">
-                    All fields required except the reference image.
+                    {booking.referenceUpload ? "All fields required except the reference image." : "All fields required."}
                   </p>
 
                   <div className="mt-6 grid gap-5 sm:grid-cols-2">
@@ -433,6 +433,7 @@ export default function Booking() {
                     </Field>
                   </div>
 
+                  {booking.referenceUpload && (
                   <div className="mt-5">
                     <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.2em]">Reference image (optional)</span>
                     <label
@@ -460,6 +461,7 @@ export default function Booking() {
                     )}
                     <FieldError id={`${uid}-file-err`} msg={err("file")} />
                   </div>
+                  )}
 
                   <div className="mt-5">
                     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">

@@ -10,6 +10,7 @@ export const booking = {
   stepMinutes: 60, // a consult can start on the hour
   leadHours: 24, // no consults sooner than this
   windowDays: 90, // how far ahead people can book
+  referenceUpload: false, // reference-photo field: off for now, flip to true once storage is set up
 };
 
 export const MAX_MB = 10;
