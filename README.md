@@ -44,7 +44,7 @@ cross-site posts, drop honeypot spam and keep every URL and key on the server:
 Set these in `.env.local` (not committed):
 
 ```
-SUPABASE_URL=https://nzsfyzvvufwjgtpitrtc.supabase.co
+SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_ANON_KEY=...                    # Project Settings → API: the anon / publishable key (NOT service_role)
 N8N_AVAILABILITY_URL=https://your-n8n/webhook/availability
 N8N_ENQUIRY_URL=https://your-n8n/webhook/book
@@ -58,7 +58,7 @@ The rate limiter is in-memory: fine for one server, use a shared limiter on serv
 ### Supabase (reservations database)
 n8n writes bookings with the service_role key. The website only holds the public anon key, on the server,
 and can only call `reserved_periods` (start/end times, max 7-day window); it cannot read the table or book.
-Migrations in `supabase/migrations/` (both applied to project `nzsfyzvvufwjgtpitrtc`): the `reservations`
+Migrations in `supabase/migrations/` (applied to your project): the `reservations`
 table from the guide, a no-overlap exclusion constraint so two live bookings can never share a time, RLS on
 with no public table access, and four functions.
 
