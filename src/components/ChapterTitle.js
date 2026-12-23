@@ -17,7 +17,7 @@ export default function ChapterTitle({ number, kanji, title, kicker, tone = "dar
       mm.add(MQ.motion, () => {
         const split = SplitText.create(ref.current.querySelector("[data-title]"), { type: "chars", mask: "chars" });
         const tl = gsap.timeline({
-          scrollTrigger: { trigger: ref.current, start: "top 82%", once: true },
+          scrollTrigger: { trigger: ref.current, start: "top 82%", toggleActions: "play play none none" },
         });
         gsap.set(ref.current.querySelectorAll("[data-reveal]"), { visibility: "visible" });
         tl.fromTo(

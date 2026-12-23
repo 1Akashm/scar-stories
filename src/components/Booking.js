@@ -115,10 +115,10 @@ export default function Booking() {
         // Each column reveals when it reaches the screen itself. On phones the text sits above the
         // form, so it must not wait for the form's trigger (it used to stay blank until then).
         gsap
-          .timeline({ scrollTrigger: { trigger: q("[data-side]")[0], start: "top 85%", once: true } })
+          .timeline({ scrollTrigger: { trigger: q("[data-side]")[0], start: "top 85%", toggleActions: "play play none none" } })
           .from(q("[data-splash]"), { scale: 0, duration: 0.7, stagger: 0.1, ease: "back.out(2.5)" })
           .from(q("[data-side] > *"), { x: -30, autoAlpha: 0, stagger: 0.08, duration: 0.7 }, 0.1);
-        gsap.from(q("[data-form]"), { y: 80, rotate: 2, autoAlpha: 0, duration: 1, ease: "expo.out", scrollTrigger: { trigger: q("[data-form]")[0], start: "top 90%", once: true } });
+        gsap.from(q("[data-form]"), { y: 80, rotate: 2, autoAlpha: 0, duration: 1, ease: "expo.out", scrollTrigger: { trigger: q("[data-form]")[0], start: "top 90%", toggleActions: "play play none none" } });
         // ink spreads up from the bottom as the chapter arrives
         gsap.fromTo(root.current, { clipPath: "circle(30% at 50% 100%)" }, { clipPath: "circle(150% at 50% 100%)", ease: "none", scrollTrigger: { trigger: root.current, start: "top bottom", end: "top 25%", scrub: true } });
         return () => split.revert();

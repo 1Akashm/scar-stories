@@ -38,7 +38,7 @@ export default function Artist() {
         // portrait: slit opens vertically, then the photo settles from a zoom
         const portrait = q("[data-portrait]")[0];
         gsap
-          .timeline({ scrollTrigger: { trigger: portrait, start: "top 80%", once: true } })
+          .timeline({ scrollTrigger: { trigger: portrait, start: "top 80%", toggleActions: "play play none none" } })
           .fromTo(portrait, { clipPath: "inset(48% 0% 48% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 1.3, ease: "expo.inOut" })
           .from(portrait.querySelector("img"), { scale: 1.45, duration: 1.8, ease: "expo.out" }, 0.25)
           .from(q("[data-sketch]"), { autoAlpha: 0, rotate: -14, scale: 0.8, duration: 1.4, ease: "expo.out" }, 0.6);
@@ -48,7 +48,7 @@ export default function Artist() {
         const cuts = ["polygon(0 0, 0 0, 0 100%, 0 100%)", "polygon(100% 0, 100% 0, 100% 100%, 100% 100%)", "polygon(0 0, 100% 0, 100% 0, 0 0)", "polygon(0 100%, 100% 100%, 100% 100%, 0 100%)"];
         q("[data-panel]").forEach((el, i) => {
           gsap
-            .timeline({ scrollTrigger: { trigger: el, start: "top 88%", once: true } })
+            .timeline({ scrollTrigger: { trigger: el, start: "top 88%", toggleActions: "play play none none" } })
             .fromTo(el, { clipPath: cuts[i % 4] }, { clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%)", duration: 1.1, ease: "expo.inOut" })
             .from(el.querySelector("img"), { scale: 1.35, duration: 1.5, ease: "expo.out" }, 0.15);
         });
@@ -63,8 +63,8 @@ export default function Artist() {
 
         // bio: lines rise in from a mask
         const bio = SplitText.create(q("[data-bio-lines]"), { type: "lines", mask: "lines" });
-        gsap.from(bio.lines, { yPercent: 100, stagger: 0.06, duration: 1, ease: "expo.out", scrollTrigger: { trigger: q("[data-bio]")[0], start: "top 75%", once: true } });
-        gsap.from(q("[data-fact]"), { scaleX: 0, transformOrigin: "left center", stagger: 0.12, duration: 0.9, ease: "expo.inOut", scrollTrigger: { trigger: q("[data-facts]")[0], start: "top 85%", once: true } });
+        gsap.from(bio.lines, { yPercent: 100, stagger: 0.06, duration: 1, ease: "expo.out", scrollTrigger: { trigger: q("[data-bio]")[0], start: "top 75%", toggleActions: "play play none none" } });
+        gsap.from(q("[data-fact]"), { scaleX: 0, transformOrigin: "left center", stagger: 0.12, duration: 0.9, ease: "expo.inOut", scrollTrigger: { trigger: q("[data-facts]")[0], start: "top 85%", toggleActions: "play play none none" } });
 
         // philosophy: words go from pencil to ink as you read
         const quote = SplitText.create(q("[data-quote]")[0], { type: "words" });
@@ -73,7 +73,7 @@ export default function Artist() {
         // process: each step wipes in, its numeral stamps down
         q("[data-step]").forEach((el) => {
           gsap
-            .timeline({ scrollTrigger: { trigger: el, start: "top 85%", once: true } })
+            .timeline({ scrollTrigger: { trigger: el, start: "top 85%", toggleActions: "play play none none" } })
             .from(el, { clipPath: "inset(0 100% 0 0)", duration: 0.9, ease: "expo.inOut" })
             .from(el.querySelector("[data-num]"), { scale: 2.4, autoAlpha: 0, duration: 0.5, ease: "back.out(2)" }, 0.45);
         });

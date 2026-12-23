@@ -19,7 +19,7 @@ export default function Footer() {
           duration: 0.9,
           stagger: 0.08,
           ease: "expo.inOut",
-          scrollTrigger: { trigger: root.current, start: "top 85%", once: true },
+          scrollTrigger: { trigger: root.current, start: "top 85%", toggleActions: "play play none none" },
         });
         gsap.fromTo(root.current.querySelector("[data-giant]"), { yPercent: 40 }, { yPercent: 0, ease: "none", scrollTrigger: { trigger: root.current, start: "top bottom", end: "bottom bottom", scrub: true } });
       });
