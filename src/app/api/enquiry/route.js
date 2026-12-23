@@ -77,7 +77,10 @@ export async function POST(request) {
     const res = await fetch(url, { method: "POST", body, headers, cache: "no-store", signal: AbortSignal.timeout(25_000) });
     const data = await res.json().catch(() => ({}));
     if (res.status === 409) return json({ error: "Someone just booked that time. Please pick another.", errors: { time: "Someone just booked that time. Please pick another." } }, 409);
-    if (res.status === 400) return json({ error: data?.message || data?.error || "Please check the highlighted fields.", errors: data?.errors || {} }, 400);
+    if (res.status === 400) {
+      console.warn("[enquiry] n8n rejected the booking:", data?.message || data?.error || res.status);
+      return json({ error: data?.message || data?.error || "Please check the highlighted fields.", errors: data?.errors || {} }, 400);
+    }
     if (!res.ok) throw new Error(`n8n enquiry ${res.status}: ${JSON.stringify(data).slice(0, 300)}`);
     return json({ ok: true, reference: data?.reference || data?.request_id || null, startsAt }, 201);
   } catch (err) {
